@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Raw tables loaded 1:1 from the bronze lake by `cryptolake.load` (no transformations).
+    schema: raw
+    loaded_at_field: _ingested_at
+    freshness:
+      warn_after: {count: 2, period: day}
+      error_after: {count: 4, period: day}
+    tables:
+      - name: binance_klines
+        description: Daily OHLCV candles from the Binance public API. Prices are VARCHAR as delivered.
+      - name: fear_greed
+        description: Crypto Fear & Greed Index history from alternative.me.
+      - name: fx_rates
+        description: USD -> INR/EUR reference rates from Frankfurter (ECB), business days only.
+      - name: coin_markets
+        description: Daily point-in-time snapshots of coin market data from CoinGecko.

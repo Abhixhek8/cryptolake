@@ -1,0 +1,11 @@
+ticker,binance_symbol,coin_id,name,category
+BTC,BTCUSDT,bitcoin,Bitcoin,Store of Value
+ETH,ETHUSDT,ethereum,Ethereum,Smart Contract Platform
+BNB,BNBUSDT,binancecoin,BNB,Exchange Token
+SOL,SOLUSDT,solana,Solana,Smart Contract Platform
+XRP,XRPUSDT,ripple,XRP,Payments
+ADA,ADAUSDT,cardano,Cardano,Smart Contract Platform
+DOGE,DOGEUSDT,dogecoin,Dogecoin,Meme
+AVAX,AVAXUSDT,avalanche-2,Avalanche,Smart Contract Platform
+LINK,LINKUSDT,chainlink,Chainlink,Oracle
+LTC,LTCUSDT,litecoin,Litecoin,Payments

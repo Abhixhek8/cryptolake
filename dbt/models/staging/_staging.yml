@@ -1,0 +1,66 @@
+version: 2
+
+seeds:
+  - name: coin_reference
+    description: Reference list of tracked coins and their identifiers across APIs (also drives the extractors).
+    columns:
+      - name: ticker
+        data_tests: [unique, not_null]
+      - name: binance_symbol
+        data_tests: [unique, not_null]
+      - name: coin_id
+        data_tests: [unique, not_null]
+
+models:
+  - name: stg_binance_klines
+    description: Typed, de-duplicated daily candles. Grain = ticker x price_date.
+    data_tests:
+      - unique_combination:
+          arguments: {columns: [ticker, price_date]}
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: "ref('coin_reference')", field: ticker}
+      - name: price_date
+        data_tests: [not_null]
+      - name: close
+        data_tests: [not_null, non_negative]
+      - name: quote_volume
+        data_tests: [non_negative]
+
+  - name: stg_fear_greed
+    description: One row per day, 0-100 sentiment score with its label.
+    columns:
+      - name: index_date
+        data_tests: [unique, not_null]
+      - name: fear_greed_value
+        data_tests:
+          - not_null
+          - value_between:
+              arguments: {min_value: 0, max_value: 100}
+      - name: fear_greed_class
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Extreme Fear', 'Fear', 'Neutral', 'Greed', 'Extreme Greed']
+
+  - name: stg_fx_rates
+    description: One row per business day per quote currency.
+    columns:
+      - name: usd_rate
+        data_tests: [not_null]
+      - name: quote_currency
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['INR', 'EUR']}
+
+  - name: stg_coin_markets
+    description: Daily market snapshot per coin.
+    columns:
+      - name: coin_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: "ref('coin_reference')", field: coin_id}

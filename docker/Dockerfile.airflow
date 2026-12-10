@@ -1,0 +1,5 @@
+# Airflow 3 image with the project's dependencies (dbt-duckdb, duckdb, ...) installed.
+FROM apache/airflow:3.4.0
+USER airflow
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt

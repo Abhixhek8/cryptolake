@@ -1,0 +1,48 @@
+# NOTE: written carefully but NOT built/run in the authoring sandbox (no Docker daemon there).
+# `make demo` / `make test` are the verified paths; treat this file as the "deployment" extra.
+services:
+  minio:                       # local S3 clone: the bronze lake is mirrored here when S3_BUCKET is set
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: minio12345
+    ports: ["9000:9000", "9001:9001"]
+    volumes: ["minio-data:/data"]
+
+  minio-init:
+    image: minio/mc
+    depends_on: [minio]
+    entrypoint: >
+      /bin/sh -c "sleep 5 &&
+      mc alias set local http://minio:9000 minio minio12345 &&
+      mc mb -p local/cryptolake-bronze; exit 0"
+
+  pipeline:                    # one-shot run:  docker compose --profile run up pipeline
+    profiles: ["run"]
+    build: {context: ., dockerfile: docker/Dockerfile}
+    depends_on: [minio-init]
+    environment: &s3
+      S3_BUCKET: cryptolake-bronze
+      S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: minio
+      AWS_SECRET_ACCESS_KEY: minio12345
+      AWS_DEFAULT_REGION: us-east-1
+    volumes: ["./data:/data"]
+
+  airflow:                     # scheduler + UI on http://localhost:8080  (docker compose up airflow)
+    build: {context: ., dockerfile: docker/Dockerfile.airflow}
+    depends_on: [minio-init]
+    command: standalone
+    ports: ["8080:8080"]
+    environment:
+      <<: *s3
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/project/dags
+      PYTHONPATH: /opt/airflow/project/src
+      CL_DATA_DIR: /opt/airflow/project/data
+      CL_MODE: live
+    volumes: [".:/opt/airflow/project"]
+
+volumes:
+  minio-data:

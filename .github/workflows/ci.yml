@@ -1,0 +1,29 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: pip install -r requirements.txt
+      # Unit tests + end-to-end pipeline on synthetic data: no network or secrets required.
+      - run: python -m pytest -q
+      - name: Demo run produces the report
+        run: |
+          PYTHONPATH=src python -m cryptolake run --mode synthetic
+          test -s data/reports/report.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: report-${{ matrix.python-version }}
+          path: data/reports/report.html

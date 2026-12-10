@@ -1,0 +1,112 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: Calendar dimension covering the full price history.
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: dim_coin
+    description: One row per tracked coin (seed attributes + current market state from the SCD2 snapshot).
+    columns:
+      - name: coin_key
+        data_tests: [unique, not_null]
+      - name: ticker
+        data_tests: [unique, not_null]
+      - name: market_cap_rank
+        data_tests: [not_null]
+
+  - name: dim_coin_rank_history
+    description: SCD2 history of each coin's market-cap rank.
+    data_tests:
+      - unique_combination:
+          arguments: {columns: [coin_id, valid_from]}
+
+  - name: fct_daily_prices
+    description: Daily candle facts with returns. Grain = ticker x price_date. Incremental.
+    data_tests:
+      - unique_combination:
+          arguments: {columns: [ticker, price_date]}
+    columns:
+      - name: price_key
+        data_tests: [unique, not_null]
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: "ref('dim_coin')", field: ticker}
+      - name: price_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: "ref('dim_date')", field: date_day}
+      - name: close
+        data_tests: [not_null, non_negative]
+      - name: daily_return
+        data_tests:
+          - value_between:
+              arguments: {min_value: -0.95, max_value: 5.0}
+
+  - name: fct_daily_metrics
+    description: Moving averages, Bollinger bands, RSI, volatility, drawdown per coin per day.
+    data_tests:
+      - unique_combination:
+          arguments: {columns: [ticker, price_date]}
+    columns:
+      - name: rsi_14
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 100}
+      - name: drawdown
+        data_tests:
+          - value_between:
+              arguments: {min_value: -1, max_value: 0}
+      - name: volatility_30d_ann
+        data_tests: [non_negative]
+      - name: trend_signal
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['bullish', 'bearish']}
+
+  - name: mart_market_daily
+    description: Market-wide daily stats joined with the Fear & Greed index.
+    columns:
+      - name: price_date
+        data_tests: [unique, not_null]
+      - name: breadth_pct
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 1}
+
+  - name: mart_sentiment_summary
+    description: Next-day return statistics per sentiment bucket, plus an ALL rollup row.
+    columns:
+      - name: fear_greed_class
+        data_tests: [unique, not_null]
+
+  - name: mart_correlation_matrix
+    description: 90-day pairwise correlation of daily log-returns.
+    data_tests:
+      - unique_combination:
+          arguments: {columns: [ticker_a, ticker_b]}
+    columns:
+      - name: correlation
+        data_tests:
+          - value_between:
+              arguments: {min_value: -1.0000001, max_value: 1.0000001}
+
+  - name: mart_monthly_performance
+    description: Monthly OHLC, return, volatility per coin.
+    data_tests:
+      - unique_combination:
+          arguments: {columns: [ticker, month_start]}
+
+  - name: mart_prices_fx
+    description: Prices in USD/INR/EUR using ASOF-joined FX rates.
+    data_tests:
+      - unique_combination:
+          arguments: {columns: [ticker, price_date]}
+    columns:
+      - name: close_inr
+        data_tests: [not_null]
